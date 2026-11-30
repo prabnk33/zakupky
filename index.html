@@ -298,7 +298,8 @@ const S = {
   save:"Зберегти", cancel:"Скасувати", del:"Видалити", done:"Готово", yes:"Так", back:"Назад",
   buy:"Купив", approve:"✓ Погодити", reject:"✗ Відхилити",
   lastTime:"Минулого разу: {0}", up:"↑ дорожче на {0}%", down:"↓ дешевше на {0}%",
-  kindBuy:"Купівля", kindRep:"Ремонт", otherCat:"Стаття витрат",
+  kindBuy:"Купівля", kindRep:"Ремонт", otherCat:"Стаття витрат", toolCat:"Категорія", repWhat:"Що зробили (напр. заміна щіток)",
+  wholeQty:"Інструмент: кількість цілим числом", mixedWood:"Колоди і дошки збережіть окремими покупками", logsStage:"Ліс кругляк (колоди)",
   need:"Заповніть: {0}", savedPhone:"Збережено", savedOff:"Збережено на телефоні. Надішлеться, коли буде зв'язок",
   sAll:"✓", sWait:"⏳ {0}", sOff:"📵 {0}", sErr:"⚠ {0}", sNone:"📵",
   allSent:"✓ Усе в таблиці ({0})",
@@ -334,12 +335,12 @@ const t = (k, ...a) => { let s = S[k]; if (s == null) return k; a.forEach((v,i) 
 const UNITS = [ // key, short label, word patterns (start of word)
   ["шт","шт",/^(шт|штук|штуки|штука)/],["кг","кг",/^(кг|кіло|кілограм)/],["г","г",/^(г|гр|грам)$/],
   ["л","л",/^(л|літр|літри|літрів|літра)$/],["мл","мл",/^мл/],["м","м",/^(м|метр|метри|метрів|метра)$/],
-  ["м²","м²",/^(м2|м²|квадрат)/],["уп","уп",/^(уп|упак|пач|пачк|пакет)/],["банка","бан.",/^бан/],
+  ["м²","м²",/^(м2|м²|квадрат)/],["упаковка","уп",/^(уп|упак|пач|пачк|пакет)/],["банка","бан.",/^бан/],
   ["рулон","рул.",/^рул/],["лист","лист.",/^лист/],["мішок","міш.",/^(мішок|мішк|мішків)/],
   ["коробка","кор.",/^короб/],["ящик","ящ.",/^ящ/],["пара","пар",/^пар(а|и|у)?$/],["відро","відр.",/^відр/],
   ["балон","бал.",/^балон/],["тюбик","тюб.",/^тюб/],["комплект","компл.",/^компл/]
 ];
-const UNIT_CHIPS = ["шт","кг","л","м","уп","банка","рулон","лист","мішок"];
+const UNIT_CHIPS = ["шт","кг","л","м","упаковка","банка","рулон","лист","мішок"];
 const uShort = u => (UNITS.find(x=>x[0]===u)||[u,u])[1];
 const NUMW = {"один":1,"одна":1,"одне":1,"одну":1,"два":2,"дві":2,"три":3,"чотири":4,"п'ять":5,"пʼять":5,"п’ять":5,"шість":6,"сім":7,"вісім":8,"дев'ять":9,"девʼять":9,"дев’ять":9,"десять":10,"пів":0.5,"півтора":1.5,"півтори":1.5,"двадцять":20,"тридцять":30,"п'ятдесят":50,"сто":100};
 function unitOf(w){ w=(w||"").toLowerCase().replace(/[.,]$/,""); const u=UNITS.find(x=>x[2].test(w)); return u?u[0]:null; }
@@ -438,7 +439,7 @@ function catalog(){
   const touch = (name, f) => { const k=norm(name); if(!k) return; const c=m.get(k)||{name, n:0}; Object.assign(c, f); m.set(k,c); };
   current().forEach(it=>{ if(!m.has(norm(it.name))) touch(it.name,{cat:it.cat, unit:it.unit, qty:it.qty}); });
   for(const op of queue){ const d=op.data;
-    if(op.type==="buy") touch(d.name,{cat:d.cat, unit:d.unit, qty:d.qty, sum:d.sum, cur:d.cur, usd:d.usd, store:d.store, date:op.at, n:((m.get(norm(d.name))||{}).n||0)+1, code:d.code||((m.get(norm(d.name))||{}).code)||""});
+    if(op.type==="buy" && d.kind!=="Ремонт") touch(d.name,{cat:d.cat, unit:d.unit, qty:d.qty, sum:d.sum, cur:d.cur, usd:d.usd, store:d.store, date:op.at, n:((m.get(norm(d.name))||{}).n||0)+1, code:d.code||((m.get(norm(d.name))||{}).code)||""});
     if(op.type==="code") touch(d.name,{code:d.code});
     if(op.type==="listAdd") touch(d.name,{cat:d.cat, unit:d.unit});
   }
@@ -757,11 +758,17 @@ function openBuy(p){
   wireSeg($("bCur"), ()=>{ rateBox("bRate", chipVal($("bCur"))); upd(); });
   function kindBox(){
     const cat=chipVal($("bCat")), box=$("bKindBox");
-    if(cat==="tool") box.innerHTML=`<div class="seg" id="bKind">${["Купівля","Ремонт"].map(k=>`<button data-v="${k}" class="${k===b.kind?"on":""}">${k==="Ремонт"?t("kindRep"):t("kindBuy")}</button>`).join("")}</div>`;
+    if(cat==="tool"){ const tc=meta().toolCats||["Інструмент","Обладнання / верстати","Запчастини","Інше"], c3=findCat($("bName").value);
+      const selC = (c3&&c3.toolCat&&tc.includes(c3.toolCat)) ? c3.toolCat : (cfg.toolCat&&tc.includes(cfg.toolCat)?cfg.toolCat:(tc.includes("Інструмент")?"Інструмент":tc[0]));
+      box.innerHTML=`<div class="seg" id="bKind">${["Купівля","Ремонт"].map(k=>`<button data-v="${k}" class="${k===b.kind?"on":""}">${k==="Ремонт"?t("kindRep"):t("kindBuy")}</button>`).join("")}</div>
+        <div id="bToolC" style="margin-top:8px"><div class="hint">${t("toolCat")}</div><div class="chips" id="bTC">${tc.map(k=>`<button data-v="${esc(k)}" class="${k===selC?"on":""}">${esc(k)}</button>`).join("")}</div></div>
+        <div id="bRepW" style="margin-top:8px;display:none"><div class="tx"><input id="bWhat" placeholder="${t("repWhat")}" autocomplete="off"><button class="clr" data-clr="bWhat">✕</button></div></div>`;
+      const kindUpd=()=>{ setTimeout(upd,0); const rep=chipVal($("bKind"))==="Ремонт"; $("bToolC").style.display=rep?"none":""; $("bRepW").style.display=rep?"":"none"; };
+      wireSeg($("bKind"), kindUpd); wireChips($("bTC")); wireInputs(box); kindUpd(); return; }
     else if(cat==="other"){ const oc=meta().otherCats; const sel=cfg.otherCat && oc.includes(cfg.otherCat)?cfg.otherCat:oc[0];
       box.innerHTML=`<div class="hint">${t("otherCat")}</div><div class="chips" id="bOther">${oc.map(k=>`<button data-v="${esc(k)}" class="${k===sel?"on":""}">${esc(k)}</button>`).join("")}</div>`; }
     else box.innerHTML="";
-    if($("bKind")) wireSeg($("bKind")); if($("bOther")) wireChips($("bOther"));
+    if($("bOther")) wireChips($("bOther"));
   }
   kindBox(); rateBox("bRate", cur);
   ["bSum","bQty","bName"].forEach(id=>$(id).addEventListener("input", upd));
@@ -771,6 +778,7 @@ function openBuy(p){
   function upd(){
     if(!$("bName")||!$("bLast")) return;
     const c2=findCat($("bName").value), box=$("bLast");
+    if(chipVal($("bCat"))==="tool" && chipVal($("bKind"))==="Ремонт"){ box.innerHTML=""; return; }
     if(!c2 || !(c2.usd>0) || !(c2.qty>0)){ box.innerHTML=""; return; }
     const lastU=c2.usd/c2.qty;
     let h=t("lastTime", `${fmtN(c2.qty)} ${uShort(c2.unit||"шт")} за ${fmtMoney(c2.sum,c2.cur||"$")}${c2.store?" · "+esc(c2.store):""}${c2.date?" · "+dmy(c2.date):""}`);
@@ -787,9 +795,11 @@ function openBuy(p){
     const miss=[]; if(!name) miss.push(t("name").toLowerCase()); if(!(qty>0)) miss.push(t("qty").toLowerCase()); if(!(sum>0)) miss.push("суму"); if(!(rate>0)) miss.push("курс");
     if(miss.length){ toast(t("need", miss.join(", "))); return; }
     const cat=chipVal($("bCat")), st=$("bStore").value.trim();
+    if(cat==="tool" && chipVal($("bKind"))!=="Ремонт" && Math.round(qty)!==qty){ toast(t("wholeQty")); return; }
     const d = {itemId:b.itemId||"", name, cat, qty, unit:chipVal($("bUnit"))||"шт", sum, cur:cu, rate, usd:Math.round(sum/rate*100)/100, store:st, date:today(),
-      kind: cat==="tool" ? (chipVal($("bKind"))||"Купівля") : "", otherCat: cat==="other" ? (chipVal($("bOther"))||"") : "", code:b.code||((findCat(name)||{}).code)||"", photo: buyPhoto||""};
-    cfg.cur=cu; if(cu!=="$") cfg.rate[cu]=fmtN(rate); cfg.store=st; if(d.otherCat) cfg.otherCat=d.otherCat; saveCfg();
+      kind: cat==="tool" ? (chipVal($("bKind"))||"Купівля") : "", otherCat: cat==="other" ? (chipVal($("bOther"))||"") : "",
+      toolCat: cat==="tool" ? chipVal($("bTC")) : "", what: cat==="tool" && $("bWhat") ? $("bWhat").value.trim() : "", code:b.code||((findCat(name)||{}).code)||"", photo: buyPhoto||""};
+    cfg.cur=cu; if(cu!=="$") cfg.rate[cu]=fmtN(rate); cfg.store=st; if(d.otherCat) cfg.otherCat=d.otherCat; if(d.toolCat) cfg.toolCat=d.toolCat; saveCfg();
     $("bSave").disabled=true;
     await enqueue("buy", d);
     closeSheets(); toast(online?t("savedPhone"):t("savedOff"), "good");
@@ -954,7 +964,7 @@ function renderEntry(){
     el.innerHTML=`<div class="fields">${fieldHTML("t",t("thk"),s.t,"мм",t("mm"),s.f)}${fieldHTML("w",t("wid"),s.w,"мм",t("mm"),s.f)}${fieldHTML("L",t("len"),s.L,"м",t("m"),s.f)}${fieldHTML("n",t("pcs"),s.n,"1",t("pcs"),s.f)}</div>
       <div class="result"><span class="rk">${t("vol")}</span><span class="rv">${(a>0&&b>0&&L>0)?f4(sawnVol(a,b,L,n)):"—"}<small>м³</small></span></div><div class="note"></div>`;
   }
-  el.querySelectorAll(".field").forEach(f=>f.onclick=()=>{ inp[wmode].f=f.dataset.f; if(kbHidden) setKb(false); renderEntry(); });
+  el.querySelectorAll(".field").forEach(f=>f.onclick=()=>{ inp[wmode].f=f.dataset.f; inp[wmode].fresh=f.dataset.f; if(kbHidden) setKb(false); renderEntry(); });
   $("kNext").textContent = wmode==="logs" ? "L ⇄ Ø" : "→";
 }
 function fieldHTML(key,lab,val,ph,unit,active){
@@ -984,12 +994,15 @@ function wRow(i){
   $("rNo").onclick=closeSheets; openSheet("sh");
 }
 const order = {logs:["L","D"], sawn:["t","w","L","n"]};
+// Moving to a field (→, tap, after +) marks it "fresh": the first key typed replaces what is there (e.g. the default 1 piece).
 function press(k){
   const s=inp[wmode], f=s.f; let v=s[f];
+  if((/^[0-9]$/.test(k)||k===",") && s.fresh===f){ v=""; s[f]=""; }
+  if(k!=="next") s.fresh=null;
   if(/^[0-9]$/.test(k)){ if(v==="0") v=""; const dec=v.split(/[.,]/)[1]; if(dec&&dec.length>=2) return; if(v.replace(/[.,]/,"").length>=6) return; s[f]=v+k; }
   else if(k===","){ if(f==="n") return; if(!/[.,]/.test(v)) s[f]=(v||"0")+","; }
   else if(k==="back") s[f]=v.slice(0,-1);
-  else if(k==="next"){ const o=order[wmode]; s.f=o[(o.indexOf(f)+1)%o.length]; }
+  else if(k==="next"){ const o=order[wmode]; s.f=o[(o.indexOf(f)+1)%o.length]; s.fresh=s.f; }
   else if(k==="add"){ wAdd(); return; }
   else if(k==="undo"){ const rows=wmode==="logs"?wst.logs:wst.sawn; if(rows.length){ rows.pop(); wPersist(); renderWList(); toast(t("undoRow")); } return; }
   renderEntry();
@@ -1037,14 +1050,17 @@ $("moneyCell").onclick=()=>{
 $("wSave").onclick=openWoodSave;
 function openWoodSave(){
   const {cnt,vol}=wTotals(); if(!(vol>0)) return;
-  const M=meta(), w=cfg.wood, defStage = w.stage && M.stages.includes(w.stage) ? w.stage : (wst.logs.length ? M.stages[0] : M.stages[1]);
+  if(wst.logs.length && wst.sawn.length){ toast(t("mixedWood")); return; }
+  const M=meta(), w=cfg.wood, isLogs=wst.logs.length>0;
+  const stages = isLogs ? [M.stages[0]] : M.stages.slice(1);
+  const defStage = isLogs ? M.stages[0] : (w.stage && stages.includes(w.stage) ? w.stage : stages[0]);
   const sp = w.species && M.species.includes(w.species) ? w.species : "";
   const cur = cfg.wcur||"$", dcur = w.delCur||cur;
   const el=$("sh");
   el.innerHTML=`<div class="grip"></div><h2>${t("wTitle")}</h2>
     <div style="font-size:17px">${wst.logs.length?`${wst.logs.length} ${t("logs").toLowerCase()}`:""}${wst.logs.length&&wst.sawn.length?" + ":""}${wst.sawn.length?`${wst.sawn.reduce((a,r)=>a+r.n,0)} ${t("pcs")} ${t("sawn").toLowerCase()}`:""} · <b>${f4(vol)} м³</b></div>
     ${woodFor?`<div class="hint">${esc(t("wForTxt",woodFor.name))}</div>`:""}
-    <h3>${t("stage")}</h3><div class="chips" id="wStage">${M.stages.map(s=>`<button data-v="${esc(s)}" class="${s===defStage?"on":""}">${esc(s)}</button>`).join("")}</div>
+    <h3>${t("stage")}</h3><div class="chips" id="wStage">${stages.map(s=>`<button data-v="${esc(s)}" class="${s===defStage?"on":""}">${esc(s===M.stages[0]?t("logsStage"):s)}</button>`).join("")}</div>
     <h3>${t("species")}</h3><div class="chips" id="wSp">${M.species.map(s=>`<button data-v="${esc(s)}" class="${s===sp?"on":""}">${esc(s)}</button>`).join("")}</div>
     <h3>${t("supplier")}</h3><div class="tx"><input id="wSup" list="dlSup" value="${esc(w.supplier||"")}" autocomplete="off"><button class="clr" data-clr="wSup">✕</button></div>
     <datalist id="dlSup">${(store.get("suppliers",[])).map(s=>`<option value="${esc(s)}">`).join("")}</datalist>
@@ -1074,7 +1090,7 @@ function openWoodSave(){
       sum, cur:wc, rate, usd:Math.round(sum/rate*100)/100, delSum:del, delCur:dc, delRate:drate, delUsd:del>0?Math.round(del/drate*100)/100:0,
       method:cfg.method, odd:cfg.odd,
       logs:wst.logs.map(r=>[r.L,r.D,Math.round(r.v*10000)/10000]), sawn:wst.sawn.map(r=>[r.t,r.w,r.L,r.n,Math.round(r.v*10000)/10000])};
-    Object.assign(cfg.wood,{stage, species, supplier:sup, delCur:dc}); cfg.wprice=fmtN(price); cfg.wcur=wc; if(wc!=="$") cfg.rate[wc]=fmtN(rate); saveCfg();
+    Object.assign(cfg.wood,{stage: isLogs ? (w.stage||"") : stage, species, supplier:sup, delCur:dc}); cfg.wprice=fmtN(price); cfg.wcur=wc; if(wc!=="$") cfg.rate[wc]=fmtN(rate); saveCfg();
     if(sup){ const s=store.get("suppliers",[]).filter(x=>x!==sup); s.unshift(sup); store.set("suppliers",s.slice(0,30)); }
     $("wOk").disabled=true;
     const hist=store.get("woodHist",[]); hist.unshift({at:Date.now(), d}); store.set("woodHist",hist.slice(0,10)); // safety copy on the phone
